@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "KESTIR Voice Local",
+  "version": "1.0.0",
+  "minimum_chrome_version": "106",
+  "description": "Připojte ke schůzce v Google Meetu viditelného hosta pro záznam obrazu a zvuku. Nahrávání ovládáte přímo ve schůzce.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApKOTDlX2C/l6h7jnU3YkiLGPUs8ewd8sqHpRoGWbqixtkHNws9GZuYk1m0Gb05QD3xoysvCMvA8BhI3vnz0dJEaJ9QzGn3hDL1MFZTWmJ/kCCr7LuKVY2EjpkiAjG5Z3Y8aATOm6bxeB2b8Jlvau7U9WWTKaYAwYi7NrrmXCrkXhA1A3gaz0YV/kXjD2/T6+tfe8y9NSa54ows/8rjdkvjew8Mqve6Ji55vVoY1pKNbKS3aRo0+zb8Sdkq/GNo8sEZX2wjgCMVsP5I/jYKYvuYXghXC9yE7IYKD3wWS2Rj6FMXLSawx88R5YL18lu7YsWj1qVqcEQGViMvEfNDMnIQIDAQAB",
+  "icons": {
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "KESTIR Voice",
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  },
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://meet.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "protocol.js",
+        "panel.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "fonts/*.woff2",
+        "icon.png"
+      ],
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; connect-src 'none'; form-action 'none';"
+  }
+}
