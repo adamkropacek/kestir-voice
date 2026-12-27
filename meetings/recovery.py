@@ -23,7 +23,7 @@ class Draft:
         self.store = store
         self.ref = ref
         self.path = store.base / ("pending-" + ref)
-        if self.path.is_symlink():
+        if self.path.is_symlink() or (os.name == "nt" and self.path.is_junction()):
             raise Problem()
         self.meta = self.path / "info"
         self.video = self.path / "meeting.webm"
@@ -79,7 +79,15 @@ class Draft:
                                          date=info["date"], publish=publish, partial=(self.path / "partial").exists())
         if self.store.low(3 * self.parts.stat().st_size):
             raise Problem("low_disk", 507)
-        with self.parts.open("rb") as src, tempfile.TemporaryFile(dir=self.store.base) as out:
+        # Keep plaintext in a delete-on-close file. The decoder inherits
+        # this handle directly, without reopening the temporary path.
+        with tempfile.TemporaryFile(dir=self.store.base) as out:
+            self._unpack(filename, out)
+            out.seek(0)
+            return self.store.ingest_tab(out, filename, language, title, "", date=info["date"], partial=True)
+
+    def _unpack(self, filename, out):
+        with self.parts.open("rb") as src:
             index = 0
             while len(header := src.read(_LENGTH.size)) == _LENGTH.size:
                 length, = _LENGTH.unpack(header)
@@ -95,7 +103,6 @@ class Draft:
                 index += 1
             if not index:
                 raise Problem("tabError")
-            return self.store.ingest_tab(out, filename, language, title, "", date=info["date"], partial=True)
 
     def clear(self):
         if self.path.is_dir():

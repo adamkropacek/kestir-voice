@@ -38,7 +38,7 @@ class Live:
         return refs
 
     def _renew(self, lease):
-        # A sleeping Mac may miss its heartbeat. Only the original tab can
+        # A sleeping computer may miss its heartbeat. Only the original tab can
         # reclaim an expired reservation, and only before another owner steps in.
         if not self.tab or lease != self.tab or self.recovering or (self.task and not self.task.done()):
             raise Problem("conflict", 409)
@@ -85,10 +85,10 @@ class Live:
         d = self.current.copy()
         if self.busy() and d["status"] in ("joining", "recording", "silent"):
             try:
-                status = (self.job / "state").read_text()
+                status = (self.job / "state").read_text(encoding="ascii")
                 if status in ("recording", "silent", "processing"):
                     d["status"] = status
-            except FileNotFoundError:
+            except (FileNotFoundError, PermissionError):
                 pass
         return d
 
@@ -144,7 +144,7 @@ class Live:
             draft = Draft(self.store, ref).create("meeting.webm", data["language"], title)
             try:
                 job = draft.path
-                (job / "job.json").write_text(json.dumps(dict(url=url, language=data["language"])))
+                (job / "job.json").write_text(json.dumps(dict(url=url, language=data["language"])), encoding="utf-8")
                 with self.store.db() as db:
                     self.store.audit(db, "owner", "join_consent", ref)
             except Exception:
@@ -202,7 +202,7 @@ class Live:
             code = await self.runner(self.job)
             if code or self.revoked:
                 error = self.job / "reason"
-                reason = error.read_text() if error.is_file() else "join_failed"
+                reason = error.read_text(encoding="ascii") if error.is_file() else "join_failed"
                 if reason not in ("admission_denied", "timeout", "capture_timeout", "unexpected_navigation"):
                     reason = "join_failed"
                 self.current.update(status="failed", error=reason)

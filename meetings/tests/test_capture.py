@@ -213,7 +213,9 @@ join.onclick = async () => {
 
 
 @unittest.skipUnless(
-    os.getenv("MEET_CAPTURE_E2E") == "1" and sys.stdin is not None and sys.stdin.isatty()
+    os.getenv("MEET_CAPTURE_E2E") == "1"
+    and ((sys.stdin is not None and sys.stdin.isatty())
+         or (os.name == "nt" and os.getenv("VOICE_WINDOWS_QA") == "1"))
     and os.getenv("VOICE_INTERACTIVE_QA") == "1"
     and not (sys.platform == "darwin" and os.getenv("CODEX_SANDBOX") == "seatbelt"),
     "Opt-in isolated Chrome test",

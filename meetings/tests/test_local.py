@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import secrets
-import select
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 import tempfile
@@ -47,6 +47,27 @@ class LocalTests(unittest.IsolatedAsyncioTestCase):
         res = await self.c.post('api/live', json=dict(action=action, **opts))
         self.assertEqual(res.status_code, status)
         return res.json()
+
+    async def test_seek_disconnect_releases_media_immediately(self):
+        path = self.folder / "seek.enc"
+        path.write_bytes(b"synthetic stream")
+        files = []
+
+        def chunks():
+            with path.open("rb") as media:
+                files.append(media)
+                yield media.read(3)
+                yield media.read()
+
+        async def disconnect(msg):
+            if msg["type"] == "http.response.body":
+                raise OSError("player moved to a different position")
+
+        from starlette.requests import ClientDisconnect
+        response = api.MediaResponse(chunks())
+        with self.assertRaises(ClientDisconnect):
+            await response({"type": "http", "asgi": {"spec_version": "2.4"}}, None, disconnect)
+        self.assertTrue(files[0].closed)
 
     async def test_video_disk_check_before_sharing(self):
         with patch.object(self.store, 'low', side_effect=lambda n: n > 1024**3):
@@ -339,10 +360,10 @@ runpy.run_module("meetings.local",run_name="__main__")
         with subprocess.Popen([sys.executable, '-B', '-c', startup, '--desktop', '--check'],
                               cwd=Path(__file__).resolve().parents[2], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, bufsize=0) as p:
+            reads = self.enterContext(ThreadPoolExecutor(max_workers=1))
+
             def receive():
-                if not select.select([p.stdout], [], [], 10)[0]:
-                    self.fail('Launcher timeout')
-                return p.stdout.readline().decode('ascii').strip()
+                return reads.submit(p.stdout.readline).result(45).decode('ascii').strip()
 
             def send(command):
                 p.stdin.write(command.encode('ascii')+b'\n')
@@ -379,7 +400,7 @@ runpy.run_module("meetings.local",run_name="__main__")
                 send('QUIT')
                 self.assertEqual(p.wait(timeout=10), 0)
                 self.assertFalse(p.stdout.read())
-                err = p.stderr.read()
+                err = p.stderr.read().replace(b"\r\n", b"\n")
                 self.assertTrue(b'native output' in err and b'decoder output' in err)
                 self.assertFalse(address.fragment.encode() in err or sid.encode() in err)
             finally:

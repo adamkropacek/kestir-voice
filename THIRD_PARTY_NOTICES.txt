@@ -4,8 +4,15 @@ Geist (Latin and Latin Extended) and the Archivo-based wordmark subset are
 distributed under the SIL Open Font License 1.1. See geist-OFL.txt and
 archivo-OFL.txt in meetings/static/fonts and extension/fonts.
 
-The model, Chrome, macOS voices, FFmpeg and Python dependencies are obtained
-separately. Their respective licenses apply.
+Chrome and macOS voices are separate. On macOS, install the model, FFmpeg
+and Python packages separately. The Windows ZIP includes CPython (python/LICENSE.txt),
+the Python distributions with their license files in packages, and unmodified FFmpeg
+and FFprobe 9.1 binaries from Gyan's essentials build (tools/LICENSE and tools/README.txt).
+Build and source information: https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+and https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+The Windows model is the MIT-licensed multilingual Whisper small conversion
+https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120
+(model/Whisper-LICENSE.txt). Chrome is not bundled.
 
 The following notices cover Lucide and Feather icon geometry in the UI.
 https://github.com/lucide-icons/lucide/blob/main/LICENSE

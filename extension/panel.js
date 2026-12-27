@@ -7,16 +7,16 @@ globalThis.VoicePanel = (() => {
     recording: ["Agent nahrává", "Nahrává se obraz a zvuk schůzky."],
     silent: ["Agent neslyší zvuk", "Ověřte v Meetu, že účastníci mluví a mají zapnutý mikrofon."],
     stopping: ["Agent ukončuje záznam", "Počkejte na potvrzení."],
-    processing: ["Vzniká přepis", "Záznam se zpracovává na Macu."],
-    ready: ["Záznam je připravený", "Najdete ho v aplikaci KESTIR Voice na Macu."],
+    processing: ["Vzniká přepis", "Záznam se zpracovává na počítači."],
+    ready: ["Záznam je připravený", "Najdete ho v aplikaci KESTIR Voice na počítači."],
     discarded: ["Nahrávání skončilo", "Agent záznam neuložil."],
     busy: ["Agent je na jiné schůzce", "Po jejím skončení můžete zkusit agenta připojit znovu."],
-    failed: ["Agent hlásí chybu", "Podrobnosti najdete v aplikaci KESTIR Voice na Macu."],
-    missing: ["Chybí propojení s Macem", "Ověřte, že je na Macu nainstalované propojení pro toto rozšíření. Pak znovu zkontrolujte stav."],
-    offline: ["Voice na Macu neodpovídá", "Spusťte aplikaci KESTIR Voice a znovu zkontrolujte stav."],
-    incompatible: ["Verze Voice se liší", "Zkontrolujte, že rozšíření i propojení na Macu pocházejí ze stejné verze."],
+    failed: ["Agent hlásí chybu", "Podrobnosti najdete v aplikaci KESTIR Voice na počítači."],
+    missing: ["Chybí propojení s počítačem", "Ověřte, že je na počítači nainstalované propojení pro toto rozšíření. Pak znovu zkontrolujte stav."],
+    offline: ["Voice na počítači neodpovídá", "Spusťte aplikaci KESTIR Voice a znovu zkontrolujte stav."],
+    incompatible: ["Verze Voice se liší", "Zkontrolujte, že rozšíření i propojení na počítači pocházejí ze stejné verze."],
     tab: ["Schůzka se změnila", "Vraťte se na kartu se schůzkou a otevřete rozšíření znovu."],
-    host: ["Voice požadavek odmítl", "Zkontrolujte stav v aplikaci KESTIR Voice na Macu."],
+    host: ["Voice požadavek odmítl", "Zkontrolujte stav v aplikaci KESTIR Voice na počítači."],
     timeout: ["Voice zatím neodpověděl", "Před další akcí znovu zkontrolujte stav agenta."],
     noRoom: ["Otevřete schůzku v Meetu", "Až na kartě uvidíte konkrétní schůzku, otevřete rozšíření znovu."],
     skipped: ["Tentokrát bez agenta", "Pro tuto schůzku jste agenta odmítli. Připojit ho můžete ručně."],
@@ -246,7 +246,7 @@ globalThis.VoicePanel = (() => {
         if (actions.childElementCount) section.append(actions);
         if (popup) {
           const footer = element("footer");
-          if (state.ok) footer.append(element("span", "Mac připojen"));
+          if (state.ok) footer.append(element("span", "Voice připojen"));
           section.append(footer);
         }
       }

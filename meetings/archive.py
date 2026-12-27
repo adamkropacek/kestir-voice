@@ -19,6 +19,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from .filelock import lock_exclusive
 from .speech import LANGS, LANGUAGES
 
 CHUNK = 512 * 1024
@@ -289,10 +290,8 @@ class Store:
         if stream is None:
             yield None
             return
-        import fcntl
-
-        with (self.base / "media.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with (self.base / "media.lock").open("ab") as lock:
+            lock_exclusive(lock)
             if self.low(size + 28 * ((size + CHUNK - 1) // CHUNK)):
                 raise Problem("low_disk", 507)
             file = secrets.token_hex(16)
@@ -317,7 +316,9 @@ class Store:
 
     def ingest_tab(self, stream, filename, language, title, firm, *, partial=False, date=None):
         # Chrome sends a live WebM without duration or seek index. Remux into
-        # a seekable anonymous file, retaining video only on explicit request.
+        # a seekable temporary file, retaining video only on explicit request.
+        # Share handles via stdio. Windows cannot reopen a delete-on-close
+        # file by name without explicitly sharing delete access.
         size = stream.seek(0, os.SEEK_END)
         if size > tab_limit(filename):
             raise Problem("too_large", 413)
@@ -342,7 +343,7 @@ class Store:
             ]
             try:
                 subprocess.run(command, stdin=stream, stdout=indexed, stderr=subprocess.DEVNULL,
-                               check=True, timeout=90)
+                               check=True, timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             except (subprocess.SubprocessError, OSError):
                 raise Problem("tabError") from None
             return self.ingest(indexed, filename, language, title, firm, partial=partial,
@@ -406,6 +407,7 @@ class Store:
                             ["ffprobe", "-v", "error", "-protocol_whitelist", "pipe", "-f", "webm",
                              "-show_entries", "format=duration", "-of", "csv=p=0", "pipe:0"],
                             stdin=stream, stderr=subprocess.DEVNULL, timeout=10,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                         )
                         media_duration = seconds(raw.strip())
                     except (ValueError, OSError, Problem, subprocess.SubprocessError):

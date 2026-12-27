@@ -1,6 +1,6 @@
 # KESTIR Voice
 
-Record a meeting, search the transcript and click a sentence to replay that moment. KESTIR Voice runs on an Apple Silicon Mac. Chrome displays the archive and MLX Whisper transcribes recordings locally.
+Record a meeting, search the transcript and click a sentence to replay that moment. KESTIR Voice runs on Windows x64 and Apple Silicon Macs. Chrome displays the local archive. Transcription runs on your computer using faster-whisper on Windows or MLX Whisper on macOS.
 
 ![A synthetic Czech and English call with a player, decisions and action items linked to specific sentences](docs/transcript.png)
 
@@ -14,6 +14,29 @@ Record a meeting, search the transcript and click a sentence to replay that mome
 The notes select sentences using language rules. Check names, amounts, dates and commitments against the recording. Turn numbers do not identify people.
 
 This standalone edition works without [KESTIR Code](https://github.com/adamkropacek/kestir-code). Calendar scheduling, company portal sync and automatic joining are outside this repository.
+
+## Windows x64
+
+1. Extract the entire `KESTIR-Voice-windows-x64.zip` into a private folder and open **KESTIR Voice.exe**. The app is unsigned. It needs Google Chrome and the Microsoft Visual C++ x64 runtime. Tested on Windows 10 x64.
+2. In Chrome, select **EN** if needed. Choose **Record a Chrome tab**, confirm everyone's consent, select the meeting tab and enable tab audio. Add your microphone to include your own voice. Keep the Voice tab open while saving.
+3. Double-click the Voice icon in the notification area to reopen the archive. Right-click for extension setup, disconnection or **Ukončit** (quit). The app stays running after you close the archive tab.
+
+The ZIP includes Python, media tools and the multilingual Whisper small model. No separate Python or model setup is needed. The model uses CPU int8 inference. On slower processors, a transcript can take longer than the recording. Verify the transcript against the audio.
+
+**Optional Google Meet controls.** Right-click the tray icon and choose **Připojit rozšíření pro Chrome**. This registers the local host for the current Windows user. In `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the `extension` folder next to the EXE. Refresh existing Meet tabs. Before moving or removing the app, select **Odpojit rozšíření** and remove the extension in Chrome. This leaves your local archive intact.
+
+### Build and verify on Windows
+
+Use x64 Windows PowerShell, the .NET Framework 4.x C# compiler, uv with CPython 3.12, tar, curl and Chrome. From the repository root run `.\windows\build.ps1`. The script checks the hashes of embedded Python, FFmpeg and the model files, builds both executables, tests the app and native host, and prints the ZIP path and SHA-256. It includes the optional synthetic demo only if the expected bilingual WAV is present. Recording and transcription work without the demo.
+
+After extraction, set `$bundle` to the full path of the extracted **KESTIR Voice** folder. The first check needs no browser window, profile changes or meeting. The two optional browser tests require the bundled synthetic sample and run in isolated, signed-out Chrome with test data.
+
+```powershell
+$p = Start-Process "$bundle\KESTIR Voice.exe" -ArgumentList '--self-test' -Wait -PassThru
+if ($p.ExitCode) { throw "Voice self-test failed ($($p.ExitCode))" }
+& "$bundle\python\python.exe" -I -B -X utf8 .\windows\test_recording.py .\.build\recording-test
+& "$bundle\python\python.exe" -I -B -X utf8 .\windows\test_restart.py
+```
 
 ## Build on a Mac
 
@@ -56,13 +79,13 @@ After building the app, run `./verify_chrome.sh` from a terminal to exercise gue
 
 ## Recover a recording
 
-Keep Voice open until saving finishes. During tab capture, Voice stores encrypted fragments on your Mac. If the tab closes unexpectedly, reopen the archive and select **Save to archive**. It may take up to two minutes for the old tab to expire. Recovered fragments are marked as partial. The last seconds may be missing. If the tab is still open after a failed save, use **Retry save** or **Download recording** before closing it.
+Keep Voice open until saving finishes. During tab capture, Voice stores encrypted fragments on your computer. If the tab closes unexpectedly, reopen the archive and select **Save to archive**. It may take up to two minutes for the old tab to expire. Recovered fragments are marked as partial. The last seconds may be missing. If the tab is still open after a failed save, use **Retry save** or **Download recording** before closing it.
 
 If a Meet guest finishes recording but the archive cannot save the file, free disk space and retry from the archive. Until you save or discard it, the temporary WebM file remains **unencrypted** in the private application folder. Recovery never reconnects to a meeting.
 
 ## Optional Google Meet extension
 
-With the app running, register the local helper from the checkout.
+On Windows, use the tray menu described above. On macOS, with the app running, register the local helper from the checkout.
 
 ```sh
 .venv/bin/python -B -m companion.manifest --install
@@ -72,11 +95,11 @@ Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** 
 
 The prompt is in Czech. Only select **Připojit agenta** (invite the guest) once everyone agrees to recording and transcription. Choose **Tentokrát ne** to skip. Use **Ukončit a uložit** to finish and save, or **Zastavit bez uložení** to stop and discard. Closing your Meet tab alone does not stop the guest.
 
-To disconnect, remove **KESTIR Voice Local** in Chrome and move the registration file printed by the install command out of the NativeMessagingHosts directory. If you move the checkout, register it again after moving the old file. The installer will not overwrite a different registration.
+To disconnect on macOS, remove **KESTIR Voice Local** in Chrome and move the registration file printed by the install command out of the NativeMessagingHosts directory. If you move the checkout, register it again after moving the old file. The installer will not overwrite a different registration.
 
 ## Privacy and storage
 
-Meeting titles, transcripts and recordings are encrypted in `~/Library/Application Support/KESTIR Voice Local/`. The decryption key is stored beside the database. Protect the entire directory and its backups. Someone with access to your macOS account may be able to read the archive. Temporary media and exported transcripts can be unencrypted.
+Meeting titles, transcripts and recordings are encrypted in `%LOCALAPPDATA%\KESTIR Voice Local` on Windows and `~/Library/Application Support/KESTIR Voice Local/` on macOS. The decryption key is stored beside the database. Protect the entire directory and its backups. Someone with access to your computer account may be able to read the archive. Temporary media and exported transcripts can be unencrypted.
 
 A Meet guest connects to Google. Transcription runs offline after the model download. Keep real recordings, exported transcripts, meeting links, local configuration and keys out of Git commits and issue reports.
 

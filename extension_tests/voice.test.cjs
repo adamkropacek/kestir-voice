@@ -241,7 +241,7 @@ test("offline diagnostics recover on explicit check without joining", async()=>{
   api.runtime.sendNativeMessage=async()=>({ok:false,error:"offline"});
   const popupView=view({isPopup:true,respond:msg=>send(msg,popup)});
   await tick();
-  assert.match(popupView.text(),/Macu neodpovídá/);
+  assert.match(popupView.text(),/počítači neodpovídá/);
   api.runtime.sendNativeMessage=async()=>idle;
   popupView.press("Zkontrolovat stav");
   await tick();

@@ -51,6 +51,22 @@ SECURITY = {
 }
 
 
+class MediaResponse(StreamingResponse):
+    """Close the encrypted file even when the player cancels a range to seek."""
+
+    def __init__(self, chunks, **kwargs):
+        self.chunks = chunks
+        super().__init__(chunks, **kwargs)
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # Starlette's threadpool iterator can outlive a disconnected client.
+            # Waiting for garbage collection keeps the archive locked on Windows.
+            self.chunks.close()
+
+
 def interval(header, size):
     if not header:
         return 0, size - 1
@@ -255,7 +271,7 @@ def build(store, key, live=None):
         code = 206 if h.get("range") else 200
         if req.method == "HEAD":
             return Response(status_code=code, headers=headers)
-        return StreamingResponse(store.chunks(m, lo, hi), status_code=code, headers=headers)
+        return MediaResponse(store.chunks(m, lo, hi), status_code=code, headers=headers)
 
     async def safe(req):
         post = req.method == "POST"

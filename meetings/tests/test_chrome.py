@@ -1,7 +1,7 @@
 """Opt-in acceptance test of the packaged UI. No external meeting or real device."""
 import os
 import secrets
-import select
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 import time
@@ -11,12 +11,15 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-RESOURCES = ROOT / "KESTIR Voice Local.app/Contents/Resources"
+RESOURCES = (Path(sys.executable).resolve().parents[1] / "app" if os.name == "nt"
+             else ROOT / "KESTIR Voice Local.app/Contents/Resources")
 
 
 @unittest.skipUnless(
     os.getenv("MEET_CAPTURE_E2E") == "1" and os.getenv("VOICE_INTERACTIVE_QA") == "1"
-    and sys.stdin is not None and sys.stdin.isatty() and os.getenv("CODEX_SANDBOX") != "seatbelt",
+    and ((sys.stdin is not None and sys.stdin.isatty())
+         or (os.name == "nt" and os.getenv("VOICE_WINDOWS_QA") == "1"))
+    and os.getenv("CODEX_SANDBOX") != "seatbelt",
     "Opt-in isolated Chrome test",
 )
 class LocalBrowserTests(unittest.TestCase):
@@ -27,19 +30,18 @@ class LocalBrowserTests(unittest.TestCase):
             cwd=RESOURCES, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             env={**os.environ, "PYTHONPATH": "", "HF_HUB_OFFLINE": "1"},
         )
+        reads = self.enterContext(ThreadPoolExecutor(max_workers=1))
         self.addCleanup(self.shutdown)
-        self.assertTrue(select.select([self.server.stdout], [], [], 25)[0])
-        self.assertEqual(self.server.stdout.readline(), b"READY\n")
+        self.assertEqual(reads.submit(self.server.stdout.readline).result(25).strip(), b"READY")
         self.server.stdin.write(b"OPEN\n")
         self.server.stdin.flush()
-        self.assertTrue(select.select([self.server.stdout], [], [], 8)[0])
-        url = self.server.stdout.readline().decode().strip()[4:]
+        url = reads.submit(self.server.stdout.readline).result(8).decode().strip()[4:]
         self.assertTrue(url.startswith("http://127.0.0.1:"))
         origin = url.split("/meetings/")[0]
         title = "VoiceFixture" + secrets.token_hex(12)
         pw = self.enterContext(sync_playwright())
         browser = pw.chromium.launch(
-            channel="chrome", headless=True, chromium_sandbox=True, args=[
+            channel="chrome", headless=True, chromium_sandbox=True, ignore_default_args=["--mute-audio"], args=[
                 "--enable-usermedia-screen-capturing", "--auto-select-tab-capture-source-by-title=" + title,
                 "--autoplay-policy=no-user-gesture-required", "--disable-background-networking",
                 "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
@@ -51,18 +53,19 @@ class LocalBrowserTests(unittest.TestCase):
         ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/")
                   else route.abort())
         source = ctx.new_page()
-        # A silent audio graph and changing colors provide real browser media tracks.
+        # An artificial tone and changing colors provide real browser media tracks.
         source.route(origin + "/fixture", lambda route: route.fulfill(content_type="text/html", body=f"""
           <!doctype html><title>{title}</title><body>Voice test
           <script>
             let n = 0;
             setInterval(() => document.body.style.background = n++ % 2 ? '#234' : '#ddc', 400);
             const ac = new AudioContext(), osc = ac.createOscillator(), gain = ac.createGain();
-            gain.gain.value = 0;
+            gain.gain.value = 0; window.tone = gain;
             osc.connect(gain).connect(ac.destination);
             osc.start();
           </script>"""))
         source.goto(origin + "/fixture")
+        self.source = source
         self.page = ctx.new_page()
         self.page.set_default_timeout(20000)
         self.checkpoints = []
@@ -93,10 +96,11 @@ class LocalBrowserTests(unittest.TestCase):
         page.check("#consent")
         page.click("#confirm")
         page.wait_for_selector("#finish")
+        self.source.evaluate("tone.gain.value = 0.02")
         deadline = time.monotonic() + 16
         while len(self.checkpoints) < 3 and time.monotonic() < deadline:
             page.wait_for_timeout(150)
-        self.assertEqual(self.checkpoints[:3], [200] * 3)
+        self.assertEqual(self.checkpoints[:3], [200] * 3, page.locator("body").inner_text()[:600])
 
     def archive(self):
         return self.page.evaluate("fetch('api/list').then(r=>r.json())")

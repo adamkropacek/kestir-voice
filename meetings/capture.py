@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
-import fcntl
 import json
 import os
 import re
@@ -20,6 +19,12 @@ from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
+if __package__:
+    from .filelock import lock_exclusive
+else:  # Keep the standalone capture.py --job entry point.
+    from filelock import lock_exclusive
+
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _NAMES = {
     "cs": "KESTIR Voice | Záznam",
     "en": "KESTIR Voice | Recording",
@@ -60,11 +65,25 @@ class CaptureError(Exception):
 
 
 def _state(job, state):
-    with tempfile.NamedTemporaryFile(dir=job, delete=False) as out:
-        out.write(state.encode("ascii"))
-        out.flush()
-        os.fsync(out.fileno())
-    os.replace(out.name, job / "state")
+    out = tempfile.NamedTemporaryFile(dir=job, delete=False)
+    try:
+        with out:
+            out.write(state.encode("ascii"))
+            out.flush()
+            os.fsync(out.fileno())
+        # Close the source before renaming. On Windows a reader may
+        # briefly prevent replacement of the previous state.
+        for attempt in range(11):
+            try:
+                os.replace(out.name, job / "state")
+                return
+            except PermissionError:
+                if os.name != "nt" or attempt == 10:
+                    raise
+                time.sleep(0.01)
+    except BaseException:
+        Path(out.name).unlink(missing_ok=True)
+        raise
 
 
 def _settings(data, fixture):
@@ -91,6 +110,10 @@ def _devices(folder):
             "-nostdin",
             "-v",
             "error",
+            "-protocol_whitelist",
+            "file",
+            "-f",
+            "png_pipe",
             "-i",
             str(_ROOT / "bot.png"),
             "-vf",
@@ -108,6 +131,7 @@ def _devices(folder):
         check=True,
         timeout=10,
         stderr=subprocess.DEVNULL,
+        creationflags=_NO_WINDOW,
     )
     with wave.open(str(mic), "wb") as silence:
         silence.setnchannels(1)
@@ -209,6 +233,10 @@ def _check_tracks(path):
             "ffprobe",
             "-v",
             "error",
+            "-protocol_whitelist",
+            "file",
+            "-f",
+            "webm",
             "-count_packets",
             "-show_entries",
             "stream=codec_name,nb_read_packets,start_time:stream_tags=duration:format=duration",
@@ -219,6 +247,7 @@ def _check_tracks(path):
         capture_output=True,
         check=True,
         timeout=30,
+        creationflags=_NO_WINDOW,
     )
     if probe.stderr:
         raise CaptureError("unreadable_media")
@@ -262,6 +291,8 @@ class _Encoder:
             "error",
             "-nostdin",
             "-n",
+            "-protocol_whitelist",
+            "pipe",
             "-f",
             "webm",
             "-i",
@@ -280,6 +311,7 @@ class _Encoder:
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
+            creationflags=_NO_WINDOW,
         )
 
     async def put(self, source, seq, encoded):
@@ -314,7 +346,8 @@ class _Encoder:
         size = self.path.stat().st_size
         if not 0 < size < _LIMIT:
             raise CaptureError("recording_limit")
-        with self.path.open("rb") as media:
+        # FlushFileBuffers on Windows requires a writable handle.
+        with self.path.open("r+b") as media:
             os.fsync(media.fileno())
         await asyncio.to_thread(_check_tracks, self.path)
 
@@ -333,7 +366,7 @@ async def _controller(context, page, title, encoder):
     await control.route("**/*", serve)
     await control.goto(address)
     await control.expose_binding("persistChunk", encoder.put)
-    await control.evaluate((_ROOT / "capture.js").read_text())
+    await control.evaluate((_ROOT / "capture.js").read_text(encoding="utf-8"))
     if len(context.pages) != 2:
         raise CaptureError("unexpected_tab")
     old = await page.title()
@@ -487,18 +520,23 @@ async def _session(job, folder, url, name, fixture):
                         raise error
     if (job / "revoked").exists():
         raise CaptureError("cancelled")
-    os.link(encoder.path, job / "meeting.webm")
+    # Publish only a validated recording and never overwrite an existing one.
+    # Windows rename is exclusive and also works on volumes without hard links.
+    if os.name == "nt":
+        encoder.path.rename(job / "meeting.webm")
+    else:
+        os.link(encoder.path, job / "meeting.webm")
 
 
 async def run_job(job, *, fixture=False):
     """Production CLI accepts only canonical Meet links. Fixture tests stay on loopback."""
     job = Path(job).absolute()
-    if not job.is_dir() or job.is_symlink():
+    if job.is_symlink() or (os.name == "nt" and job.is_junction()) or not job.is_dir():
         return 1
     try:
         with (job / "job.json").open("rb") as source:
             try:
-                fcntl.flock(source, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                lock_exclusive(source, blocking=False)
             except BlockingIOError:
                 return 1
             if (job / "meeting.webm").exists() or (job / "state").exists():
@@ -519,7 +557,7 @@ async def run_job(job, *, fixture=False):
                 return 0
             except Exception as exc:
                 if isinstance(exc, CaptureError) and str(exc) in ("admission_denied", "timeout", "unexpected_navigation", "capture_timeout"):
-                    (job / "reason").write_text(str(exc))
+                    (job / "reason").write_text(str(exc), encoding="ascii")
                 _state(job, "failed")
                 print(
                     "capture:",

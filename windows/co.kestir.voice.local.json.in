@@ -1,0 +1,7 @@
+{
+  "name": "co.kestir.voice.local",
+  "type": "stdio",
+  "description": "KESTIR Voice Local",
+  "path": "VoiceHost.exe",
+  "allowed_origins": ["chrome-extension://gfifmejcdmcmehlkkdceladpihflfecm/"]
+}

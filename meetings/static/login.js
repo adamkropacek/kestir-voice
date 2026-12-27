@@ -7,5 +7,5 @@
     const res = await fetch('./login',{method:'POST',headers:{'X-Meetings':'1','Content-Type':'application/json'},body:JSON.stringify({ticket})});
     if (res.ok) return location.replace('./');
   } catch {}
-  document.querySelector('#login').textContent = 'Přihlášení vypršelo. Otevřete KESTIR Voice z horní lišty Macu.';
+  document.querySelector('#login').textContent = 'Přihlášení vypršelo. Otevřete KESTIR Voice přes ikonu aplikace.';
 })();

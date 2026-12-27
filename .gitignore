@@ -31,3 +31,4 @@ job.json
 
 co.kestir.voice.json
 co.kestir.voice.local.json
+.build/

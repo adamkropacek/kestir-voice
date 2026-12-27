@@ -1,7 +1,6 @@
 """Loopback-only desktop companion. The native launcher controls it over private pipes."""
 import argparse
 import asyncio
-import fcntl
 import logging
 import os
 import secrets
@@ -12,13 +11,18 @@ from pathlib import Path
 
 import uvicorn
 
-from . import api, worker, mac_speech
+from . import api, worker
+from .filelock import lock_exclusive
+if os.name == "nt":
+    from . import speech as decoder, win_desktop
+else:
+    from . import mac_speech as decoder
 from .archive import Store
 
 
 def private_folder(folder):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if folder.is_symlink() or folder.stat().st_mode & 0o077:
+    if folder.is_symlink() or (folder.is_junction() if os.name == "nt" else folder.stat().st_mode & 0o077):
         raise PermissionError("Private directory required")
 
 
@@ -29,11 +33,12 @@ def archive(folder):
         if (folder / "archive.db").exists():
             raise FileNotFoundError("Missing archive key")
         with path.open("xb") as f:
-            os.fchmod(f.fileno(), 0o600)
+            if os.name != "nt":
+                os.fchmod(f.fileno(), 0o600)
             f.write(secrets.token_bytes(32))
             f.flush()
             os.fsync(f.fileno())
-    if path.is_symlink() or path.stat().st_mode & 0o077:
+    if path.is_symlink() or (os.name != "nt" and path.stat().st_mode & 0o077):
         raise PermissionError("Private key required")
     return Store(folder, path.read_bytes())
 
@@ -41,7 +46,7 @@ def archive(folder):
 async def transcribe(store):
     while True:
         try:
-            if await asyncio.to_thread(worker.run_one, store, mac_speech.transcribe):
+            if await asyncio.to_thread(worker.run_one, store, decoder.transcribe):
                 continue
         except Exception as exc:
             logging.error("Voice queue failed: %s", type(exc).__name__)
@@ -61,8 +66,8 @@ async def desktop(folder, check, replies):
     os.environ.pop("MEET_VOICES", None)
     os.environ["HF_HUB_OFFLINE"] = "1"
     private_folder(folder)
-    with (folder / "instance.lock").open("a") as lock, socket.socket() as sock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (folder / "instance.lock").open("ab") as lock, socket.socket() as sock:
+        lock_exclusive(lock, blocking=False)
         store = archive(folder)
         key = secrets.token_hex(32)
         sock.bind(("127.0.0.1", 0))
@@ -78,12 +83,17 @@ async def desktop(folder, check, replies):
         jobs = asyncio.create_task(transcribe(store))
         controller = transport = None
         try:
-            if not check:
+            extension = None
+            if os.name == "nt":
+                extension = win_desktop.Extension(app.state.recording, folder, check)
+                reader = win_desktop.Commands()
+            elif not check:
                 from companion.assistant_mac import serve
                 controller = asyncio.create_task(serve(app.state.recording, folder))
-            reader = asyncio.StreamReader()
-            transport, _ = await asyncio.get_running_loop().connect_read_pipe(
-                lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
+            if os.name != "nt":
+                reader = asyncio.StreamReader()
+                transport, _ = await asyncio.get_running_loop().connect_read_pipe(
+                    lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
             print("READY", file=replies, flush=True)
             while not web.done():
                 command = asyncio.create_task(reader.readline())
@@ -101,6 +111,8 @@ async def desktop(folder, check, replies):
                 line = command.result().decode("ascii")
                 if not line:
                     break
+                if extension and line.startswith("EXT "):
+                    print(await extension.dispatch(line), file=replies, flush=True)
                 if line.strip() == "OPEN":
                     print("URL " + url + "login.html#" + api.ticket(key), file=replies, flush=True)
                 if line.strip() == "QUIT":
@@ -123,7 +135,7 @@ async def desktop(folder, check, replies):
 
 
 if __name__ == "__main__":
-    # The Swift launcher expects a strict line protocol, even when native
+    # The desktop launcher expects a strict line protocol, even when native
     # decoders or third-party libraries print progress on descriptor 1.
     replies = os.fdopen(os.dup(1), "w", encoding="ascii", buffering=1)
     os.dup2(2, 1)
@@ -132,9 +144,12 @@ if __name__ == "__main__":
     parser.add_argument("--desktop", required=True, action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if os.name == "nt":
+        win_desktop.configure()
     if args.check:
         with tempfile.TemporaryDirectory() as work:
             asyncio.run(desktop(Path(work), True, replies))
     else:
-        folder = Path.home() / "Library/Application Support/KESTIR Voice Local"
+        folder = (win_desktop.archive_path() if os.name == "nt" else
+                  Path.home() / "Library/Application Support/KESTIR Voice Local")
         asyncio.run(desktop(folder, False, replies))

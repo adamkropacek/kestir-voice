@@ -33,9 +33,13 @@ def run_one(store, recognize=transcribe):
                 f.write(chunk)
             f.flush()
             f.seek(0)
-            path = "/proc/self/fd/" + str(f.fileno())
-            if not Path(path).exists():
-                path = "/dev/fd/" + str(f.fileno())
+            if os.name == "nt":
+                # PyAV reads the existing delete-on-close handle without reopening a path.
+                path = f
+            else:
+                path = "/proc/self/fd/" + str(f.fileno())
+                if not Path(path).exists():
+                    path = "/dev/fd/" + str(f.fileno())
             segs = recognize(path, m["language"], m["speakers"])
             if not any(s.get("text", "").strip() and not s.get("gap") for s in segs):
                 raise ValueError("empty")
@@ -44,7 +48,7 @@ def run_one(store, recognize=transcribe):
                 import av
 
                 f.seek(0)
-                with av.open(f) as media:
+                with av.open(f, options={"protocol_whitelist": "none"}) as media:
                     if media.duration:
                         duration = max(duration, media.duration / av.time_base)
             except Exception:

@@ -16,6 +16,7 @@ import time
 import unicodedata
 from bisect import bisect_right
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from functools import lru_cache
 from itertools import chain
 from pathlib import Path
@@ -52,7 +53,7 @@ def _frames(path):
     resampler = av.audio.resampler.AudioResampler(format="fltp", layout="mono", rate=_RATE)
     # A local file handle avoids treating input paths as FFmpeg URLs.
     with (
-        Path(path).open("rb") as source,
+        (nullcontext(path) if hasattr(path, "read") else Path(path).open("rb")) as source,
         av.open(source, mode="r", options={"protocol_whitelist": "pipe"}) as media,
     ):
         if not media.streams.audio:
@@ -70,7 +71,7 @@ def _speech_spans(path):
         import numpy as np
         from faster_whisper.vad import get_speech_timestamps
     except ImportError as exc:
-        raise RuntimeError("Přepis vyžaduje balíčky z requirements-speech.txt.") from exc
+        raise RuntimeError("Přepis vyžaduje místní knihovny Whisper a NumPy.") from exc
 
     parts = []
     base = size = 0

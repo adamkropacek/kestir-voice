@@ -1,0 +1,44 @@
+KESTIR Voice Local 1.3.0 pro Windows x64
+
+1. Rozbalte celý ZIP do vlastní složky. Spusťte KESTIR Voice.exe.
+   Potřebujete Google Chrome a Microsoft Visual C++ Redistributable x64.
+   Aplikace zatím nemá digitální podpis.
+2. V Chromu vyberte Nahrát kartu Chromu a potvrďte souhlas všech
+   účastníků. Vyberte kartu s hovorem a zapněte sdílení zvuku.
+   Pro záznam svého hlasu přidejte mikrofon. Nahraje vás, i když se
+   v hovoru ztlumíte. Voice a kartu nechte otevřené až do uložení.
+3. Po skončení zvolte Ukončit a uložit. Kliknutím na větu v přepisu
+   přehrajete odpovídající část nahrávky. Ověřte jména, částky a termíny.
+
+Archiv znovu otevřete dvojklikem na ikonu Voice u hodin nebo spuštěním
+stejného EXE. Pravým tlačítkem na ikoně otevřete nabídku včetně ukončení.
+Přepis běží na procesoru. Na pomalejším počítači může trvat déle než hovor.
+
+Rozšíření pro Google Meet je volitelné. V nabídce u hodin zvolte Připojit
+rozšíření pro Chrome. Na stránce chrome://extensions zapněte Režim pro
+vývojáře, zvolte Načíst rozbalené a vyberte složku extension vedle EXE.
+Obnovte kartu Meetu. Po souhlasu všech účastníků zvolte Připojit agenta.
+Hostitel musí viditelného hosta vpustit. Vstup hosta je experimentální.
+Když se nezdaří, použijte nahrávání karty. Před odchodem ze schůzky
+zvolte Ukončit a uložit. Zavření Meetu samo hosta neodpojí.
+
+Archiv zůstává v %LOCALAPPDATA%\KESTIR Voice Local. Zálohujte celou
+složku po ukončení aplikace. Šifrovací klíč je vedle dat. Přístup k účtu
+Windows může umožnit čtení archivu. Exporty a dočasné video hosta při
+chybě ukládání mohou být nešifrované. Neposílejte tuto složku dalším lidem.
+
+Před přesunem nebo odebráním programu zvolte Odpojit rozšíření, odeberte
+ho v Chromu a ukončete Voice. Archiv zůstane oddělený od složky programu.
+
+English
+
+Extract the entire ZIP into a private folder and run KESTIR Voice.exe.
+Google Chrome and the Microsoft Visual C++ x64 runtime are required. The
+app is unsigned. Switch to EN in the archive. Get everyone's consent,
+select Record a Chrome tab and share the tab's audio. Add the microphone
+to include yourself even if muted in the meeting. Keep Voice open until
+saving finishes. Double-click the tray icon to reopen. Right-click for
+extension setup, disconnection and exit. Before moving the folder,
+disconnect Voice and remove the extension in Chrome. Back up the entire
+%LOCALAPPDATA%\KESTIR Voice Local folder, including its encryption key,
+after exiting. Exports and pending guest recordings may be unencrypted.

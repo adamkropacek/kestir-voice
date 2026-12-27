@@ -179,7 +179,7 @@ class DecoderTests(unittest.TestCase):
             speech._load_model("small")
             resolve.assert_called_with("small", local_files_only=True)
             whisper.assert_called_once_with(
-                "/models/small", device="cpu", compute_type="int8", local_files_only=True
+                str(speech.Path("/models/small")), device="cpu", compute_type="int8", local_files_only=True
             )
 
     def test_brief_packet_gap_keeps_the_utterance_and_source_clock(self):
