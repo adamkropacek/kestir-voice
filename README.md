@@ -15,6 +15,12 @@ The notes select sentences using language rules. Check names, amounts, dates and
 
 This standalone edition works without [KESTIR Code](https://github.com/adamkropacek/kestir-code). Calendar scheduling, company portal sync and automatic joining are outside this repository.
 
+## Downloads and updates
+
+See [GitHub Releases](https://github.com/adamkropacek/kestir-voice/releases) for available versions. Choose the Windows x64 ZIP or the Mac setup ZIP, then check its SHA-256 against the matching entry in `SHA256SUMS.txt`. On macOS, extract the setup ZIP and run `./setup.sh` inside the extracted folder. Skip the clone step below.
+
+To upgrade, finish and save recordings, quit Voice and back up the entire [archive directory](#privacy-and-storage). Keep the previous application folder. Extract the new version into a separate folder. If you use the Chrome extension, disconnect the old helper and load the new extension and helper from the same version. Installed copies do not replace themselves.
+
 ## Windows x64
 
 1. Extract the entire `KESTIR-Voice-windows-x64.zip` into a private folder and open **KESTIR Voice.exe**. The app is unsigned. It needs Google Chrome and the Microsoft Visual C++ x64 runtime. Tested on Windows 10 x64.
@@ -102,6 +108,14 @@ To disconnect on macOS, remove **KESTIR Voice Local** in Chrome and move the reg
 Meeting titles, transcripts and recordings are encrypted in `%LOCALAPPDATA%\KESTIR Voice Local` on Windows and `~/Library/Application Support/KESTIR Voice Local/` on macOS. The decryption key is stored beside the database. Protect the entire directory and its backups. Someone with access to your computer account may be able to read the archive. Temporary media and exported transcripts can be unencrypted.
 
 A Meet guest connects to Google. Transcription runs offline after the model download. Keep real recordings, exported transcripts, meeting links, local configuration and keys out of Git commits and issue reports.
+
+## Release process
+
+A push to `main` compares the application with the last published tag. Documentation, tests and release tooling alone do not trigger a new version. Set a higher version in `mac/Info.plist` for a planned release. Otherwise the workflow increases the last published patch number. It stamps both builds and the extension without pushing version commits.
+
+The Mac and Windows jobs build from the same commit, extract their archives and test them. Only the publishing job can write to GitHub. It verifies both ZIPs and the draft assets against SHA-256 before making the release public. An outdated build cannot replace a newer release.
+
+To retry after a failed build, run **Release desktop** on `main`. Review conflicting tags or drafts first. A retry reuses only identical files from the same commit. To roll back, pause the workflow and mark the previous verified release as latest. Publish the fix under a higher version.
 
 ## License
 
